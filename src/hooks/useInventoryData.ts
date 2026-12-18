@@ -53,7 +53,7 @@ export function useInventoryData(userId: string | null, notify: Notify) {
   }
 
   const deleteProduct = async (product: Product) => {
-    if (!supabase || !window.confirm(`Hapus barang "${product.name}"?`)) return
+    if (!supabase) return
     const { error } = await supabase.from('products').delete().eq('id', product.id)
     if (error) notify(error.message.includes('foreign key') ? 'Barang yang sudah tercatat dalam transaksi tidak dapat dihapus.' : error.message, 'error')
     else {
@@ -78,7 +78,6 @@ export function useInventoryData(userId: string | null, notify: Notify) {
       notify('Kategori tidak dapat dihapus karena masih digunakan oleh barang.', 'error')
       return
     }
-    if (!window.confirm(`Hapus kategori "${category.name}"?`)) return
     const { error } = await supabase.from('categories').delete().eq('id', category.id)
     if (error) notify(error.message.includes('foreign key') ? 'Kategori masih memiliki barang terkait.' : error.message, 'error')
     else {
@@ -104,7 +103,7 @@ export function useInventoryData(userId: string | null, notify: Notify) {
   }
 
   const deleteTransaction = async (transaction: Transaction) => {
-    if (!supabase || !window.confirm(`Hapus transaksi ${transaction.code}? Stok barang akan dikembalikan.`)) return
+    if (!supabase) return
     const { error } = await supabase.rpc('delete_transaction', { p_transaction_id: transaction.id })
     if (error) notify(error.message, 'error')
     else {

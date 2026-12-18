@@ -88,6 +88,8 @@ a { color: inherit; text-decoration: none; }
 .button:not(:disabled):active { transform: translateY(1px); }
 .button-primary { background: #4b49ac; color: #fff; box-shadow: 0 4px 10px #4b49ac24; }
 .button-primary:hover { background: #3e3d99; box-shadow: 0 6px 14px #4b49ac34; }
+.button-danger { background: #c94f5b; color: #fff; box-shadow: 0 4px 10px #c94f5b24; }
+.button-danger:hover { background: #b9414d; box-shadow: 0 6px 14px #c94f5b34; }
 .button-outline { border-color: #e6e8f0; background: #fff; color: #56586e; }
 .button-outline:hover { border-color: #cfcef2; background: #fbfaff; color: #4b49ac; }
 .button-small { min-height: 32px; padding: 0 11px; font-size: 10px; }

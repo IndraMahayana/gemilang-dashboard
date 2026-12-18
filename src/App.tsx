@@ -22,8 +22,13 @@ const ProductForm = lazy(() => import('./components/Dialogs').then((module) => (
 const CategoryForm = lazy(() => import('./components/Dialogs').then((module) => ({ default: module.CategoryForm })))
 const TransactionForm = lazy(() => import('./components/Dialogs').then((module) => ({ default: module.TransactionForm })))
 const DetailDialog = lazy(() => import('./components/Dialogs').then((module) => ({ default: module.DetailDialog })))
+const DeleteConfirmDialog = lazy(() => import('./components/Dialogs').then((module) => ({ default: module.DeleteConfirmDialog })))
 
 type Toast = { message: string; tone: 'success' | 'error' | 'info' }
+type PendingDelete =
+  | { type: 'product'; item: Product }
+  | { type: 'transaction'; item: Transaction }
+  | { type: 'category'; item: Category }
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Terjadi kesalahan. Silakan coba lagi.'
 
@@ -46,6 +51,7 @@ function App() {
   const [productDialog, setProductDialog] = useState<Product | null | false>(false)
   const [categoryDialog, setCategoryDialog] = useState<Category | null | false>(false)
   const [transactionDialog, setTransactionDialog] = useState<Transaction | null | false>(false)
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
   const [detail, setDetail] = useState<{ type: 'product' | 'transaction'; id: string } | null>(null)
   const [inventoryFilter, setInventoryFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -65,6 +71,20 @@ function App() {
     products, categories, transactions, loadingData,
     saveProduct, deleteProduct, saveCategory, deleteCategory, saveTransaction, deleteTransaction,
   } = useInventoryData(user?.id ?? null, notify)
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return
+    if (!isOwner) {
+      const itemType = pendingDelete.type === 'product' ? 'barang' : pendingDelete.type === 'transaction' ? 'transaksi' : 'kategori'
+      notify(`Kamu tidak dapat menghapus data ini karena hanya pemilik toko (owner) yang dapat menghapus ${itemType}.`, 'error')
+      setPendingDelete(null)
+      return
+    }
+    if (pendingDelete.type === 'product') await deleteProduct(pendingDelete.item)
+    else if (pendingDelete.type === 'transaction') await deleteTransaction(pendingDelete.item)
+    else await deleteCategory(pendingDelete.item)
+    setPendingDelete(null)
+  }
 
   useEffect(() => {
     if (!supabase) {
@@ -333,7 +353,7 @@ function App() {
                 categoryFilter={categoryFilter} inventoryFilter={inventoryFilter}
                 onCategoryFilter={setCategoryFilter} onInventoryFilter={setInventoryFilter}
                 onAdd={() => setProductDialog(null)} onEdit={(product) => setProductDialog(product)}
-                onDelete={deleteProduct} onDetail={(product) => setDetail({ type: 'product', id: product.id })}
+                onDelete={(product) => setPendingDelete({ type: 'product', item: product })} onDetail={(product) => setDetail({ type: 'product', id: product.id })}
               />
             )}
             {page === 'transactions' && (
@@ -342,14 +362,14 @@ function App() {
                 onDateFrom={setDateFrom} onDateTo={setDateTo}
                 onAdd={() => setTransactionDialog(null)}
                 onEdit={(transaction) => setTransactionDialog(transaction)}
-                onDelete={deleteTransaction}
+                onDelete={(transaction) => setPendingDelete({ type: 'transaction', item: transaction })}
                 onDetail={(transaction) => setDetail({ type: 'transaction', id: transaction.id })}
               />
             )}
             {page === 'categories' && (
               <CategoriesPage categories={categories} products={products}
                 onAdd={() => setCategoryDialog(null)} onEdit={(category) => setCategoryDialog(category)}
-                onDelete={deleteCategory} />
+                onDelete={(category) => setPendingDelete({ type: 'category', item: category })} />
             )}
             {page === 'reports' && isOwner && (
               <ReportsPage
@@ -394,6 +414,14 @@ function App() {
               }
               setDetail(null)
             }}
+          />
+        )}
+        {pendingDelete && (
+          <DeleteConfirmDialog
+            itemName={pendingDelete.type === 'transaction' ? pendingDelete.item.code : pendingDelete.item.name}
+            itemType={pendingDelete.type === 'product' ? 'barang' : pendingDelete.type === 'transaction' ? 'transaksi' : 'kategori'}
+            onClose={() => setPendingDelete(null)}
+            onConfirm={confirmDelete}
           />
         )}
       </Suspense>

@@ -8,13 +8,39 @@ const money = (value: number) => new Intl.NumberFormat('id-ID', { style: 'curren
 const shortDate = (value: string) => new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${value.slice(0, 10)}T00:00:00`))
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Terjadi kesalahan. Silakan coba lagi.'
 
-function Modal({ title, subtitle, onClose, children, wide = false }: { title: string; subtitle: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+function Modal({ title, subtitle, onClose, children, wide = false, eyebrow = 'FORM DATA', showClose = true }: { title: string; subtitle: string; onClose: () => void; children: ReactNode; wide?: boolean; eyebrow?: string; showClose?: boolean }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className={`modal-card ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><p className="eyebrow">FORM DATA</p><h2 id="modal-title">{title}</h2><p>{subtitle}</p></div><button className="icon-button modal-close" onClick={onClose} aria-label="Tutup"><X size={18} /></button></div>{children}</section></div>
+  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className={`modal-card ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><p className="eyebrow">{eyebrow}</p><h2 id="modal-title">{title}</h2><p>{subtitle}</p></div>{showClose && <button className="icon-button modal-close" onClick={onClose} aria-label="Tutup"><X size={18} /></button>}</div>{children}</section></div>
+}
+
+export function DeleteConfirmDialog({ itemName, itemType, onClose, onConfirm }: {
+  itemName: string; itemType: 'barang' | 'transaksi' | 'kategori';
+  onClose: () => void; onConfirm: () => Promise<void>
+}) {
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
+  const confirm = async () => {
+    setDeleting(true)
+    setError('')
+    try {
+      await onConfirm()
+      onClose()
+    } catch (deleteError) {
+      setError(errorMessage(deleteError))
+      setDeleting(false)
+    }
+  }
+  return <Modal eyebrow="KONFIRMASI" title={`Hapus ${itemType}?`} subtitle={`Apakah Anda yakin ingin menghapus ${itemType} "${itemName}"? Tindakan ini tidak dapat dibatalkan.`} onClose={onClose} showClose={false}>
+    {error && <FormError message={error} />}
+    <div className="modal-actions">
+      <button type="button" className="button button-outline" onClick={onClose} disabled={deleting}>Batal</button>
+      <button type="button" className="button button-danger" onClick={() => void confirm()} disabled={deleting}>{deleting ? 'Menghapus...' : 'Hapus'}</button>
+    </div>
+  </Modal>
 }
 
 export function ProductForm({ product, categories, onClose, onSave }: {

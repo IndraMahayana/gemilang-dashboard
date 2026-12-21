@@ -7,6 +7,8 @@ import ProductImage from './ProductImage'
 const money = (value: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value || 0)
 const shortDate = (value: string) => new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${value.slice(0, 10)}T00:00:00`))
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Terjadi kesalahan. Silakan coba lagi.'
+const lettersAndSpacesOnly = /^\p{L}+(?: +\p{L}+)*$/u
+const digitsOnly = /^\d+$/
 
 function Modal({ title, subtitle, onClose, children, wide = false, eyebrow = 'FORM DATA', showClose = true }: { title: string; subtitle: string; onClose: () => void; children: ReactNode; wide?: boolean; eyebrow?: string; showClose?: boolean }) {
   useEffect(() => {
@@ -53,11 +55,43 @@ export function ProductForm({ product, categories, onClose, onSave }: {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
-    setSaving(true)
     const form = new FormData(event.currentTarget)
+    const code = String(form.get('code')).trim()
+    const name = String(form.get('name')).trim()
+    if (!code) {
+      setError('Kode barang wajib diisi.')
+      return
+    }
+    if (!digitsOnly.test(code)) {
+      setError('Kode barang hanya boleh berisi angka.')
+      return
+    }
+    if (!name) {
+      setError('Nama barang wajib diisi.')
+      return
+    }
+    if (!lettersAndSpacesOnly.test(name)) {
+      setError('Nama barang hanya boleh berisi huruf dan spasi.')
+      return
+    }
+    if (!form.get('category_id')) {
+      setError('Kategori barang wajib dipilih.')
+      return
+    }
+    const price = String(form.get('price') || '')
+    if (!price || !Number.isFinite(Number(price)) || Number(price) < 0) {
+      setError('Masukkan harga barang yang valid.')
+      return
+    }
+    const stock = String(form.get('stock') || '')
+    if (!stock || !Number.isInteger(Number(stock)) || Number(stock) < 0) {
+      setError('Stok barang harus berupa angka bulat minimal 0.')
+      return
+    }
+    setSaving(true)
     const values = {
-      code: String(form.get('code')).trim(),
-      name: String(form.get('name')).trim(),
+      code,
+      name,
       category_id: String(form.get('category_id')),
       price: Number(form.get('price')),
       stock: Number(form.get('stock')),
@@ -68,9 +102,9 @@ export function ProductForm({ product, categories, onClose, onSave }: {
     catch (saveError) { setError(errorMessage(saveError)); setSaving(false) }
   }
   return <Modal title={product ? 'Edit barang' : 'Tambah barang'} subtitle="Lengkapi informasi barang pada formulir berikut." onClose={onClose}>
-    {categories.length ? <form className="modal-form" onSubmit={submit}>
+    {categories.length ? <form className="modal-form" onSubmit={submit} noValidate>
       <div className="form-grid">
-        <label className="field-label">Kode barang<input name="code" defaultValue={product?.code} placeholder="Contoh: BRG-001" required maxLength={40} /></label>
+        <label className="field-label">Kode barang<input name="code" type="text" inputMode="numeric" defaultValue={product?.code} placeholder="Contoh: 001" required maxLength={40} /></label>
         <label className="field-label">Nama barang<input name="name" defaultValue={product?.name} placeholder="Masukkan nama barang" required maxLength={160} /></label>
         <label className="field-label">Kategori<select name="category_id" defaultValue={product?.category_id || ''} required><option value="" disabled>Pilih kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
         <label className="field-label">Harga (Rp)<input name="price" type="number" min="0" step="100" defaultValue={product?.price ?? ''} placeholder="0" required /></label>
@@ -93,15 +127,25 @@ export function CategoryForm({ category, onClose, onSave }: {
   const [error, setError] = useState('')
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setSaving(true); setError('')
+    setError('')
     const form = new FormData(event.currentTarget)
+    const name = String(form.get('name')).trim()
+    if (!name) {
+      setError('Nama kategori wajib diisi.')
+      return
+    }
+    if (!lettersAndSpacesOnly.test(name)) {
+      setError('Nama kategori hanya boleh berisi huruf dan spasi.')
+      return
+    }
+    setSaving(true)
     try {
-      await onSave({ name: String(form.get('name')).trim(), description: String(form.get('description')).trim() || null }, category?.id)
+      await onSave({ name, description: String(form.get('description')).trim() || null }, category?.id)
       onClose()
     } catch (saveError) { setError(errorMessage(saveError)); setSaving(false) }
   }
   return <Modal title={category ? 'Edit kategori' : 'Kategori baru'} subtitle="Atur kategori agar barang lebih mudah dikelompokkan." onClose={onClose}>
-    <form className="modal-form" onSubmit={submit}>
+    <form className="modal-form" onSubmit={submit} noValidate>
       <label className="field-label">Nama kategori<input name="name" defaultValue={category?.name} placeholder="Contoh: Elektronik" required minLength={1} maxLength={80} /></label>
       <label className="field-label">Deskripsi <span className="optional-label">Opsional</span><textarea name="description" rows={4} defaultValue={category?.description || ''} maxLength={500} placeholder="Deskripsi singkat kategori..." /></label>
       {error && <FormError message={error} />}

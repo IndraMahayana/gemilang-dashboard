@@ -24,7 +24,7 @@ export function ConfigurationScreen() {
 }
 
 export function LoginScreen() {
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -35,11 +35,42 @@ export function LoginScreen() {
     if (!supabase) return
     setLoading(true)
     setError('')
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
-    if (signInError) {
-      setError(signInError.message === 'Invalid login credentials' ? 'Email atau kata sandi tidak sesuai.' : signInError.message)
+    const { data, error: loginError } = await supabase.functions.invoke<{
+      access_token: string
+      refresh_token: string
+      error?: string
+    }>('login-with-username', {
+      body: { username: username.trim(), password },
+    })
+    if (loginError) {
+      setError('Layanan login tidak tersedia. Pastikan fungsi login username sudah dipasang.')
       setLoading(false)
+      return
     }
+    if (!data) {
+      setError('Layanan login tidak tersedia. Coba lagi nanti.')
+      setLoading(false)
+      return
+    }
+    if (data.error) {
+      setError(data.error)
+      setLoading(false)
+      return
+    }
+    if (typeof data.access_token !== 'string' || typeof data.refresh_token !== 'string') {
+      setError('Layanan login memberikan respons yang tidak valid. Coba lagi nanti.')
+      setLoading(false)
+      return
+    }
+
+    const { error: sessionError } = await supabase.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+    })
+    if (sessionError) {
+      setError(sessionError.message)
+    }
+    setLoading(false)
   }
 
   return (
@@ -74,8 +105,8 @@ export function LoginScreen() {
             <p>Kelola bisnis Anda dengan mudah dan aman.</p>
           </div>
           <form onSubmit={submit} className="auth-form">
-            <label className="field-label">Alamat email
-              <div className="input-with-icon"><Users size={17} /><input type="email" autoComplete="email" placeholder="nama@email.com" value={email} onChange={(event) => setEmail(event.target.value)} required /></div>
+            <label className="field-label">Username
+              <div className="input-with-icon"><Users size={17} /><input type="text" autoComplete="username" autoCapitalize="none" placeholder="Masukkan username" value={username} onChange={(event) => setUsername(event.target.value)} required /></div>
             </label>
             <label className="field-label">Kata sandi
               <div className="input-with-icon"><ShieldCheck size={17} /><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Masukkan kata sandi" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} /><button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Sembunyikan' : 'Lihat'}</button></div>

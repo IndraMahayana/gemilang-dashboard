@@ -16,9 +16,10 @@ Responsive React + Vite inventory and transaction management application backed 
    ```
 
 2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (or the Supabase publishable key). These values are public client credentials; never put a service-role key in the frontend.
-3. Apply the database migrations in order: `202612170001_initial_schema.sql`, `202612170002_profile_name.sql`, then `202612170003_remove_profile_name_rpc.sql`. The last migration removes the in-app profile editing function.
+3. Apply the database migrations in order: `202612170001_initial_schema.sql`, `202612170002_profile_name.sql`, `202612170003_remove_profile_name_rpc.sql`, then `202612210001_username_login.sql`. The last existing migration removes the in-app profile editing function; the new migration adds usernames to existing profiles.
 4. To change the displayed brand, replace `public/logo.svg` with your logo and keep the filename `logo.svg`. The same logo is used on the sidebar, login, and setup screens. For PNG/JPG, update the `/logo.svg` source in `src/components/BrandLogo.tsx` to the corresponding public path.
-5. Create user accounts in Supabase Authentication. New profiles default to the `staff` role. To designate a trusted account as the owner, run this once in the SQL Editor:
+5. Deploy the username login function with `supabase functions deploy login-with-username --no-verify-jwt`. The function resolves usernames privately on the server and uses the existing email/password credentials with Supabase Auth; email addresses are not changed.
+6. Create user accounts in Supabase Authentication. Existing profile usernames are initialized from the email local part; duplicate names get a unique suffix. For future accounts, set a unique `username` in the user's `raw_user_meta_data` when creating the user, or update `public.profiles.username` in the SQL Editor/Table Editor. Usernames must be 3–64 characters and contain lowercase letters, numbers, `.`, `_`, or `-`; they must start with a letter or number. New profiles without username metadata receive a generated `user_...` username. New profiles default to the `staff` role. To designate a trusted account as the owner, run this once in the SQL Editor:
 
    ```sql
    update public.profiles
@@ -31,7 +32,7 @@ Responsive React + Vite inventory and transaction management application backed 
    ```
 
    Replace the address with the intended account. Role changes are intentionally not available to users from the browser.
-6. Start the development server:
+7. Start the development server:
 
    ```sh
    npm run dev

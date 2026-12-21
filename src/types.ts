@@ -62,6 +62,7 @@ export interface Transaction {
   id: string
   code: string
   transaction_date: string
+  status: 'completed' | 'cancelled'
   total: number
   notes: string | null
   created_at: string

@@ -70,19 +70,23 @@ function App() {
   }, [])
   const {
     products, categories, transactions, loadingData,
-    saveProduct, deleteProduct, saveCategory, deleteCategory, saveTransaction, deleteTransaction,
+    saveProduct, deleteProduct, saveCategory, deleteCategory, saveTransaction, cancelTransaction,
   } = useInventoryData(user?.id ?? null, notify)
 
   const confirmDelete = async () => {
     if (!pendingDelete) return
     if (!isOwner) {
-      const itemType = pendingDelete.type === 'product' ? 'barang' : pendingDelete.type === 'transaction' ? 'transaksi' : 'kategori'
-      notify(`Kamu tidak dapat menghapus data ini karena hanya pemilik toko (owner) yang dapat menghapus ${itemType}.`, 'error')
+      if (pendingDelete.type === 'transaction') {
+        notify('Kamu tidak dapat membatalkan transaksi ini karena hanya pemilik toko (owner) yang dapat melakukannya.', 'error')
+      } else {
+        const itemType = pendingDelete.type === 'product' ? 'barang' : 'kategori'
+        notify(`Kamu tidak dapat menghapus data ini karena hanya pemilik toko (owner) yang dapat menghapus ${itemType}.`, 'error')
+      }
       setPendingDelete(null)
       return
     }
     if (pendingDelete.type === 'product') await deleteProduct(pendingDelete.item)
-    else if (pendingDelete.type === 'transaction') await deleteTransaction(pendingDelete.item)
+    else if (pendingDelete.type === 'transaction') await cancelTransaction(pendingDelete.item)
     else await deleteCategory(pendingDelete.item)
     setPendingDelete(null)
   }
@@ -210,7 +214,7 @@ function App() {
   const reportTotal = filteredSalesReport.reduce((total, row) => total + Number(row.subtotal), 0)
   const stockValue = products.reduce((total, product) => total + product.price * product.stock, 0)
   const lowStockCount = products.filter((product) => product.stock <= 10).length
-  const todaySales = transactions.filter((transaction) => transaction.transaction_date.slice(0, 10) === localDateKey())
+  const todaySales = transactions.filter((transaction) => transaction.status === 'completed' && transaction.transaction_date.slice(0, 10) === localDateKey())
     .reduce((total, transaction) => total + Number(transaction.total), 0)
 
   const exportRows = reportType === 'inventory'

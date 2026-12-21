@@ -106,18 +106,18 @@ export function useInventoryData(userId: string | null, notify: Notify) {
     notify(id ? 'Transaksi berhasil diperbarui dan stok disesuaikan.' : 'Transaksi berhasil disimpan dan stok diperbarui.')
   }
 
-  const deleteTransaction = async (transaction: Transaction) => {
+  const cancelTransaction = async (transaction: Transaction) => {
     if (!supabase) return
     const { error } = await supabase.rpc('delete_transaction', { p_transaction_id: transaction.id })
     if (error) notify(error.message, 'error')
     else {
-      notify('Transaksi dihapus dan stok dikembalikan.')
+      notify('Transaksi dibatalkan dan stok dikembalikan.')
       await loadData()
     }
   }
 
   return {
     products, categories, transactions, loadingData, loadData,
-    saveProduct, deleteProduct, saveCategory, deleteCategory, saveTransaction, deleteTransaction,
+    saveProduct, deleteProduct, saveCategory, deleteCategory, saveTransaction, cancelTransaction,
   }
 }

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { AlertTriangle, Boxes, CalendarDays, ChevronDown, CircleDollarSign, ClipboardList, FileBarChart2, FileText, Package, Plus, Settings2, ShoppingBag, Tag, Trash2, TrendingUp } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { AlertTriangle, Ban, Boxes, CalendarDays, ChevronDown, CircleDollarSign, ClipboardList, FileBarChart2, FileText, Package, Plus, Settings2, ShoppingBag, Tag, Trash2, TrendingUp } from 'lucide-react'
 import type { Category, InventoryReportRow, Product, SalesReportRow, Transaction } from '../types'
 import ProductImage from './ProductImage'
 
@@ -69,11 +69,12 @@ function StockBadge({ stock }: { stock: number }) {
   return <span className="status-badge status-good"><i /> Tersedia</span>
 }
 
-function RowActions({ onView, onEdit, onDelete, deleteDisabled = false, deleteTitle = 'Hapus', editDisabled = false, editTitle = 'Edit' }: {
+function RowActions({ onView, onEdit, onDelete, deleteDisabled = false, deleteTitle = 'Hapus', deleteLabel = 'Hapus', deletionMeansCancellation = false, editDisabled = false, editTitle = 'Edit' }: {
   onView: () => void; onEdit: () => void; onDelete: () => void;
-  deleteDisabled?: boolean; deleteTitle?: string; editDisabled?: boolean; editTitle?: string
+  deleteDisabled?: boolean; deleteTitle?: string; deleteLabel?: string; deletionMeansCancellation?: boolean;
+  editDisabled?: boolean; editTitle?: string
 }) {
-  return <div className="row-actions"><button title="Lihat detail" aria-label="Lihat detail" onClick={onView}><FileText size={15} /></button><button title={editTitle} aria-label="Edit" onClick={onEdit} disabled={editDisabled}><Settings2 size={15} /></button><button title={deleteTitle} aria-label="Hapus" onClick={onDelete} disabled={deleteDisabled}><Trash2 size={15} /></button></div>
+  return <div className="row-actions"><button title="Lihat detail" aria-label="Lihat detail" onClick={onView}><FileText size={15} /></button><button title={editTitle} aria-label="Edit" onClick={onEdit} disabled={editDisabled}><Settings2 size={15} /></button><button title={deleteTitle} aria-label={deleteLabel} onClick={onDelete} disabled={deleteDisabled}>{deletionMeansCancellation ? <Ban size={15} /> : <Trash2 size={15} />}</button></div>
 }
 
 export function TransactionsPage({
@@ -84,39 +85,58 @@ export function TransactionsPage({
   onDateTo: (value: string) => void; onAdd: () => void; onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void; onDetail: (transaction: Transaction) => void
 }) {
+  const [showCancelled, setShowCancelled] = useState(false)
+  const displayedTransactions = transactions.filter((transaction) =>
+    showCancelled ? transaction.status === 'cancelled' : transaction.status === 'completed',
+  )
+
   return (
     <div>
       <PageHeading eyebrow="PENJUALAN" title="Transaksi" description="Catat transaksi penjualan dan pantau pergerakan stok barang." action={<button className="button button-primary" onClick={onAdd}><Plus size={17} /> Transaksi baru</button>} />
+      <div className="report-tabs transaction-tabs">
+        <button type="button" className={!showCancelled ? 'selected' : ''} onClick={() => setShowCancelled(false)}>
+          Transaksi ({transactions.filter((transaction) => transaction.status === 'completed').length})
+        </button>
+        <button type="button" className={showCancelled ? 'selected' : ''} onClick={() => setShowCancelled(true)}>
+          Transaksi dibatalkan ({transactions.filter((transaction) => transaction.status === 'cancelled').length})
+        </button>
+      </div>
       <div className="filter-toolbar">
         <label className="date-filter"><CalendarDays size={15} /><input aria-label="Tanggal awal" type="date" value={dateFrom} onChange={(event) => onDateFrom(event.target.value)} /></label>
         <span className="date-separator">sampai</span>
         <label className="date-filter"><CalendarDays size={15} /><input aria-label="Tanggal akhir" type="date" value={dateTo} onChange={(event) => onDateTo(event.target.value)} /></label>
         {(dateFrom || dateTo) && <button className="text-button" onClick={() => { onDateFrom(''); onDateTo('') }}>Reset tanggal</button>}
-        <span className="filter-result"><strong>{transactions.length}</strong> transaksi</span>
+        <span className="filter-result"><strong>{displayedTransactions.length}</strong> transaksi</span>
       </div>
       <div className="panel table-panel">
-        {transactions.length ? <div className="table-scroll"><table className="data-table">
+        {displayedTransactions.length ? <div className="table-scroll"><table className="data-table">
           <thead><tr><th>Kode transaksi</th><th>Tanggal</th><th>Barang</th><th>Jumlah item</th><th>Total</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead>
-          <tbody>{transactions.map((transaction) => (
+          <tbody>{displayedTransactions.map((transaction) => (
             <tr key={transaction.id}>
               <td><button className="transaction-code" onClick={() => onDetail(transaction)}><span className="transaction-icon"><ShoppingBag size={16} /></span><strong>{transaction.code}</strong></button></td>
               <td>{shortDate(transaction.transaction_date)}</td>
               <td><div className="transaction-items-cell"><strong>{transaction.transaction_items[0]?.product_name || '—'}</strong>{transaction.transaction_items.length > 1 && <small>+{transaction.transaction_items.length - 1} barang lainnya</small>}</div></td>
               <td><span className="quantity-chip">{transaction.transaction_items.reduce((sum, item) => sum + item.quantity, 0)} unit</span></td>
               <td className="table-money">{money(Number(transaction.total))}</td>
-              <td><span className="status-badge status-good"><i /> Selesai</span></td>
+              <td><span className={`status-badge ${transaction.status === 'cancelled' ? 'status-out' : 'status-good'}`}><i /> {transaction.status === 'cancelled' ? 'Dibatalkan' : 'Selesai'}</span></td>
               <td><RowActions
                 onView={() => onDetail(transaction)}
                 onEdit={() => onEdit(transaction)}
                 onDelete={() => onDelete(transaction)}
-                editDisabled={!canEditTransaction(transaction)}
-                editTitle={canEditTransaction(transaction) ? 'Edit transaksi' : 'Staff hanya dapat mengubah transaksi dalam 24 jam'}
+                editDisabled={transaction.status === 'cancelled' || !canEditTransaction(transaction)}
+                editTitle={transaction.status === 'cancelled' ? 'Transaksi sudah dibatalkan' : canEditTransaction(transaction) ? 'Edit transaksi' : 'Staff hanya dapat mengubah transaksi dalam 24 jam'}
+                deleteDisabled={transaction.status === 'cancelled'}
+                deleteTitle={transaction.status === 'cancelled' ? 'Transaksi sudah dibatalkan' : 'Batalkan transaksi'}
+                deleteLabel="Batalkan transaksi"
+                deletionMeansCancellation
               /></td>
             </tr>
           ))}</tbody>
-        </table></div> : <EmptyState icon={<ClipboardList size={22} />} title="Belum ada transaksi" description="Transaksi baru akan tercatat di sini." action={<button className="button button-primary button-small" onClick={onAdd}><Plus size={15} /> Buat transaksi</button>} />}
+        </table></div> : showCancelled
+          ? <EmptyState icon={<ClipboardList size={22} />} title="Belum ada transaksi dibatalkan" description="Transaksi yang dibatalkan akan muncul di sini." />
+          : <EmptyState icon={<ClipboardList size={22} />} title="Belum ada transaksi" description="Transaksi baru akan tercatat di sini." action={<button className="button button-primary button-small" onClick={onAdd}><Plus size={15} /> Buat transaksi</button>} />}
       </div>
-      <div className="table-footnote"><span><span className="green-dot" /> Stok diperbarui otomatis saat transaksi berhasil</span><span>{transactions.length} transaksi ditampilkan</span></div>
+      <div className="table-footnote"><span><span className="green-dot" /> {showCancelled ? 'Stok sudah dikembalikan untuk transaksi dibatalkan' : 'Stok diperbarui otomatis saat transaksi berhasil'}</span><span>{displayedTransactions.length} transaksi ditampilkan</span></div>
     </div>
   )
 }

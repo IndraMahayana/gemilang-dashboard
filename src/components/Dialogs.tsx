@@ -25,6 +25,8 @@ export function DeleteConfirmDialog({ itemName, itemType, onClose, onConfirm }: 
 }) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+  const isTransaction = itemType === 'transaksi'
+  const action = isTransaction ? 'Batalkan' : 'Hapus'
   const confirm = async () => {
     setDeleting(true)
     setError('')
@@ -36,11 +38,13 @@ export function DeleteConfirmDialog({ itemName, itemType, onClose, onConfirm }: 
       setDeleting(false)
     }
   }
-  return <Modal eyebrow="KONFIRMASI" title={`Hapus ${itemType}?`} subtitle={`Apakah Anda yakin ingin menghapus ${itemType} "${itemName}"? Tindakan ini tidak dapat dibatalkan.`} onClose={onClose} showClose={false}>
+  return <Modal eyebrow="KONFIRMASI" title={`${action} ${itemType}?`} subtitle={isTransaction
+    ? `Apakah Anda yakin ingin membatalkan transaksi "${itemName}"? Stok barang akan dikembalikan dan data transaksi tetap tersimpan.`
+    : `Apakah Anda yakin ingin menghapus ${itemType} "${itemName}"? Tindakan ini tidak dapat dibatalkan.`} onClose={onClose} showClose={false}>
     {error && <FormError message={error} />}
     <div className="modal-actions">
       <button type="button" className="button button-outline" onClick={onClose} disabled={deleting}>Batal</button>
-      <button type="button" className="button button-danger" onClick={() => void confirm()} disabled={deleting}>{deleting ? 'Menghapus...' : 'Hapus'}</button>
+      <button type="button" className="button button-danger" onClick={() => void confirm()} disabled={deleting}>{deleting ? (isTransaction ? 'Membatalkan...' : 'Menghapus...') : action}</button>
     </div>
   </Modal>
 }
@@ -226,7 +230,7 @@ export function DetailDialog({ type, product, transaction, canEdit = true, onClo
   </Modal>
   if (type === 'transaction' && transaction) return <Modal title="Detail transaksi" subtitle="Rincian barang dan nilai transaksi." onClose={onClose}>
     <div className="detail-content">
-      <div className="detail-transaction-header"><div className="transaction-icon"><ShoppingBag size={18} /></div><div><strong>{transaction.code}</strong><span>{shortDate(transaction.transaction_date)}</span></div><span className="status-badge status-good"><i /> Selesai</span></div>
+      <div className="detail-transaction-header"><div className="transaction-icon"><ShoppingBag size={18} /></div><div><strong>{transaction.code}</strong><span>{shortDate(transaction.transaction_date)}</span></div><span className={`status-badge ${transaction.status === 'cancelled' ? 'status-out' : 'status-good'}`}><i /> {transaction.status === 'cancelled' ? 'Dibatalkan' : 'Selesai'}</span></div>
       <div className="detail-items">{transaction.transaction_items.map((item) => <div className="detail-item-row" key={item.id}><div><strong>{item.product_name}</strong><span>{item.quantity} × {money(Number(item.unit_price))}</span></div><strong>{money(Number(item.subtotal))}</strong></div>)}</div>
       <div className="detail-total-row"><span>Total transaksi</span><strong>{money(Number(transaction.total))}</strong></div>
       {transaction.notes && <div className="detail-description"><span>Catatan</span><p>{transaction.notes}</p></div>}

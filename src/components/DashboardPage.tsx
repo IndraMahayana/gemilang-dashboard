@@ -23,7 +23,11 @@ export default function DashboardPage({
   todaySales: number; userName: string; onNavigate: (page: Page) => void;
   onOpenTransaction: (transaction: Transaction) => void
 }) {
-  const totalSold = transactions.reduce((sum, transaction) => sum + transaction.transaction_items.reduce((sub, item) => sub + item.quantity, 0), 0)
+  const completedTransactions = useMemo(
+    () => transactions.filter((transaction) => transaction.status === 'completed'),
+    [transactions],
+  )
+  const totalSold = completedTransactions.reduce((sum, transaction) => sum + transaction.transaction_items.reduce((sub, item) => sub + item.quantity, 0), 0)
   const chartData = useMemo(() => {
     const days = Array.from({ length: 7 }, (_, index) => {
       const date = new Date()
@@ -31,13 +35,13 @@ export default function DashboardPage({
       const key = localDateKey(date)
       return { date: key, label: new Intl.DateTimeFormat('id-ID', { weekday: 'short' }).format(date), sales: 0 }
     })
-    for (const transaction of transactions) {
+    for (const transaction of completedTransactions) {
       const point = days.find((item) => item.date === transaction.transaction_date.slice(0, 10))
       if (point) point.sales += Number(transaction.total)
     }
     return days
-  }, [transactions])
-  const recent = transactions.slice(0, 5)
+  }, [completedTransactions])
+  const recent = completedTransactions.slice(0, 5)
   const topProducts = products.slice().sort((a, b) => b.stock - a.stock).slice(0, 4)
   const maxStock = Math.max(...topProducts.map((item) => item.stock), 1)
 
@@ -46,7 +50,7 @@ export default function DashboardPage({
       <PageHeading eyebrow="RINGKASAN BISNIS" title={`Selamat datang, ${userName || '👋'}`} description="Berikut ringkasan aktivitas inventaris dan transaksi Anda hari ini." action={<button className="button button-outline" onClick={() => onNavigate('products')}><PackagePlus size={17} /> Tambah barang</button>} />
       <div className="stats-grid">
         <StatCard label="Total barang" value={products.length.toLocaleString('id-ID')} caption="Barang terdaftar" icon={<Package size={19} />} tone="purple" />
-        <StatCard label="Total transaksi" value={transactions.length.toLocaleString('id-ID')} caption={`${totalSold.toLocaleString('id-ID')} barang terjual`} icon={<ShoppingBag size={19} />} tone="blue" />
+        <StatCard label="Total transaksi" value={completedTransactions.length.toLocaleString('id-ID')} caption={`${totalSold.toLocaleString('id-ID')} barang terjual`} icon={<ShoppingBag size={19} />} tone="blue" />
         <StatCard label="Penjualan hari ini" value={money(todaySales)} caption="Transaksi tercatat hari ini" icon={<CircleDollarSign size={19} />} tone="pink" />
         <StatCard label="Perlu perhatian" value={lowStockCount.toLocaleString('id-ID')} caption="Barang stok ≤ 10" icon={<AlertTriangle size={19} />} tone="orange" />
       </div>
@@ -55,7 +59,7 @@ export default function DashboardPage({
           <div className="panel-heading"><div><h2>Ringkasan penjualan</h2><p>Performa transaksi selama 7 hari terakhir</p></div><span className="panel-icon"><TrendingUp size={18} /></span></div>
           <div className="chart-summary"><strong>{money(chartData.reduce((sum, day) => sum + day.sales, 0))}</strong><span className="trend-positive"><ArrowUpRight size={14} /> 7 hari terakhir</span></div>
           <div className="sales-chart">
-            {transactions.length === 0
+            {completedTransactions.length === 0
               ? <EmptyChart />
               : <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData} margin={{ top: 10, right: 4, left: -18, bottom: 0 }}>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { AlertTriangle, ArrowUpRight, Boxes, Package, ShieldCheck, Users } from 'lucide-react'
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import BrandLogo from './BrandLogo'
 
@@ -43,7 +44,11 @@ export function LoginScreen() {
       body: { username: username.trim(), password },
     })
     if (loginError) {
-      setError('Layanan login tidak tersedia. Pastikan fungsi login username sudah dipasang.')
+      setError(
+        loginError instanceof FunctionsHttpError && loginError.context.status === 404
+          ? 'Fungsi login username belum ditemukan di proyek Supabase. Deploy fungsi tersebut dan pastikan URL proyek sudah benar.'
+          : `Gagal menghubungi layanan login (${loginError.name}). Periksa koneksi dan deployment Edge Function.`,
+      )
       setLoading(false)
       return
     }

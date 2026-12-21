@@ -349,7 +349,7 @@ function App() {
             )}
             {page === 'products' && (
               <ProductsPage
-                products={visibleProducts} allProducts={products} categories={categories}
+                products={visibleProducts} allProducts={products} categories={categories} transactions={transactions}
                 categoryFilter={categoryFilter} inventoryFilter={inventoryFilter}
                 onCategoryFilter={setCategoryFilter} onInventoryFilter={setInventoryFilter}
                 onAdd={() => setProductDialog(null)} onEdit={(product) => setProductDialog(product)}

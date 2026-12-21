@@ -16,7 +16,7 @@ Responsive React + Vite inventory and transaction management application backed 
    ```
 
 2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (or the Supabase publishable key). These values are public client credentials; never put a service-role key in the frontend.
-3. Apply the database migrations in order: `202612170001_initial_schema.sql`, `202612170002_profile_name.sql`, `202612170003_remove_profile_name_rpc.sql`, then `202612210001_username_login.sql`. The last existing migration removes the in-app profile editing function; the new migration adds usernames to existing profiles.
+3. Apply the database migrations in order: `202612170001_initial_schema.sql`, `202612170002_profile_name.sql`, `202612170003_remove_profile_name_rpc.sql`, `202612180001_owner_only_deletes.sql`, `202612210001_username_login.sql`, then `202612210002_restrict_product_deletion.sql`. The profile RPC migration removes in-app profile editing; the username migration adds usernames to existing profiles; the final migration prevents deletion of products referenced by transactions.
 4. To change the displayed brand, replace `public/logo.svg` with your logo and keep the filename `logo.svg`. The same logo is used on the sidebar, login, and setup screens. For PNG/JPG, update the `/logo.svg` source in `src/components/BrandLogo.tsx` to the corresponding public path.
 5. Apply the username migration from step 3 before deploying the function. Install and authenticate the Supabase CLI, then link it to the same project as `VITE_SUPABASE_URL`:
 
@@ -50,6 +50,7 @@ Responsive React + Vite inventory and transaction management application backed 
 
 - Supabase Auth login with owner and staff access.
 - Product and category CRUD with database constraints and RLS.
+- Products already recorded in transactions cannot be deleted.
 - Transaction create, edit, and delete operations use PostgreSQL functions so stock changes and transaction line items commit atomically.
 - Owner-only inventory and sales report functions; report filters are applied to PDF and Excel exports.
 - Responsive dashboard with current database statistics and sales chart.

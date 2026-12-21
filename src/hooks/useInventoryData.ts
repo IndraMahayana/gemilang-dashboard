@@ -54,8 +54,12 @@ export function useInventoryData(userId: string | null, notify: Notify) {
 
   const deleteProduct = async (product: Product) => {
     if (!supabase) return
+    if (transactions.some((transaction) => transaction.transaction_items.some((item) => item.product_id === product.id))) {
+      notify('Barang yang sudah tercatat dalam transaksi tidak dapat dihapus.', 'error')
+      return
+    }
     const { error } = await supabase.from('products').delete().eq('id', product.id)
-    if (error) notify(error.message.includes('foreign key') ? 'Barang yang sudah tercatat dalam transaksi tidak dapat dihapus.' : error.message, 'error')
+    if (error) notify(error.code === '23503' ? 'Barang yang sudah tercatat dalam transaksi tidak dapat dihapus.' : error.message, 'error')
     else {
       notify('Barang berhasil dihapus.')
       await loadData()

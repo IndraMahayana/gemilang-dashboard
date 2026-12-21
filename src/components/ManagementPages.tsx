@@ -16,14 +16,18 @@ export function PageHeading({ eyebrow, title, description, action }: { eyebrow?:
 }
 
 export function ProductsPage({
-  products, allProducts, categories, categoryFilter, inventoryFilter,
+  products, allProducts, categories, transactions, categoryFilter, inventoryFilter,
   onCategoryFilter, onInventoryFilter, onAdd, onEdit, onDelete, onDetail,
 }: {
-  products: Product[]; allProducts: Product[]; categories: Category[];
+  products: Product[]; allProducts: Product[]; categories: Category[]; transactions: Transaction[];
   categoryFilter: string; inventoryFilter: string;
   onCategoryFilter: (value: string) => void; onInventoryFilter: (value: string) => void;
   onAdd: () => void; onEdit: (product: Product) => void; onDelete: (product: Product) => void; onDetail: (product: Product) => void
 }) {
+  const transactionProductIds = new Set(transactions.flatMap((transaction) =>
+    transaction.transaction_items.flatMap((item) => item.product_id ? [item.product_id] : []),
+  ))
+
   return (
     <div>
       <PageHeading eyebrow="INVENTARIS" title="Kelola barang" description={`${allProducts.length} barang terdaftar dalam inventaris Anda.`} action={<button className="button button-primary" onClick={onAdd}><Plus size={17} /> Tambah barang</button>} />
@@ -43,7 +47,13 @@ export function ProductsPage({
               <td className="table-money">{money(product.price)}</td>
               <td><strong className="stock-number">{product.stock}</strong><span className="stock-unit"> unit</span></td>
               <td><StockBadge stock={product.stock} /></td>
-              <td><RowActions onView={() => onDetail(product)} onEdit={() => onEdit(product)} onDelete={() => onDelete(product)} /></td>
+              <td><RowActions
+                onView={() => onDetail(product)}
+                onEdit={() => onEdit(product)}
+                onDelete={() => onDelete(product)}
+                deleteDisabled={transactionProductIds.has(product.id)}
+                deleteTitle="Barang yang sudah tercatat dalam transaksi tidak dapat dihapus"
+              /></td>
             </tr>
           ))}</tbody>
         </table></div> : <EmptyState icon={<Package size={22} />} title={allProducts.length ? 'Barang tidak ditemukan' : 'Belum ada barang'} description={allProducts.length ? 'Coba ubah pencarian atau filter Anda.' : 'Tambahkan barang pertama untuk mulai mengelola inventaris.'} action={!allProducts.length && <button className="button button-primary button-small" onClick={onAdd}><Plus size={15} /> Tambah barang</button>} />}
@@ -59,8 +69,11 @@ function StockBadge({ stock }: { stock: number }) {
   return <span className="status-badge status-good"><i /> Tersedia</span>
 }
 
-function RowActions({ onView, onEdit, onDelete }: { onView: () => void; onEdit: () => void; onDelete: () => void }) {
-  return <div className="row-actions"><button title="Lihat detail" aria-label="Lihat detail" onClick={onView}><FileText size={15} /></button><button title="Edit" aria-label="Edit" onClick={onEdit}><Settings2 size={15} /></button><button title="Hapus" aria-label="Hapus" onClick={onDelete}><Trash2 size={15} /></button></div>
+function RowActions({ onView, onEdit, onDelete, deleteDisabled = false, deleteTitle = 'Hapus' }: {
+  onView: () => void; onEdit: () => void; onDelete: () => void;
+  deleteDisabled?: boolean; deleteTitle?: string
+}) {
+  return <div className="row-actions"><button title="Lihat detail" aria-label="Lihat detail" onClick={onView}><FileText size={15} /></button><button title="Edit" aria-label="Edit" onClick={onEdit}><Settings2 size={15} /></button><button title={deleteTitle} aria-label="Hapus" onClick={onDelete} disabled={deleteDisabled}><Trash2 size={15} /></button></div>
 }
 
 export function TransactionsPage({

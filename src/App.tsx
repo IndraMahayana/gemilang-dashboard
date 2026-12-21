@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { exportXlsx } from './lib/excel'
-import { localDateKey } from './lib/date'
+import { isWithinLastDay, localDateKey } from './lib/date'
 import { ConfigurationScreen, LoadingScreen, LoginScreen } from './components/AuthScreens'
 import BrandLogo from './components/BrandLogo'
 import type { Category, InventoryReportRow, Page, Product, Profile, SalesReportRow, Transaction } from './types'
@@ -62,6 +62,7 @@ function App() {
   const [reportSales, setReportSales] = useState<SalesReportRow[]>([])
   const [reportLoading, setReportLoading] = useState(false)
   const isOwner = profile?.role === 'owner'
+  const canEditTransaction = (transaction: Transaction) => isOwner || isWithinLastDay(transaction.created_at)
 
   const notify = useCallback((message: string, tone: Toast['tone'] = 'success') => {
     setToast({ message, tone })
@@ -359,6 +360,7 @@ function App() {
             {page === 'transactions' && (
               <TransactionsPage
                 transactions={visibleTransactions} dateFrom={dateFrom} dateTo={dateTo}
+                canEditTransaction={canEditTransaction}
                 onDateFrom={setDateFrom} onDateTo={setDateTo}
                 onAdd={() => setTransactionDialog(null)}
                 onEdit={(transaction) => setTransactionDialog(transaction)}
@@ -403,6 +405,7 @@ function App() {
             type={detail.type}
             product={products.find((item) => item.id === detail.id)}
             transaction={transactions.find((item) => item.id === detail.id)}
+            canEdit={detail.type === 'product' || Boolean(transactions.find((item) => item.id === detail.id && canEditTransaction(item)))}
             onClose={() => setDetail(null)}
             onEdit={() => {
               if (detail.type === 'product') {

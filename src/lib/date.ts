@@ -4,3 +4,8 @@ export function localDateKey(date = new Date()) {
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
+
+export function isWithinLastDay(timestamp: string) {
+  const createdAt = Date.parse(timestamp)
+  return Number.isFinite(createdAt) && Date.now() - createdAt <= 24 * 60 * 60 * 1000
+}

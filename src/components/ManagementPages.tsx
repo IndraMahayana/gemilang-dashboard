@@ -69,17 +69,18 @@ function StockBadge({ stock }: { stock: number }) {
   return <span className="status-badge status-good"><i /> Tersedia</span>
 }
 
-function RowActions({ onView, onEdit, onDelete, deleteDisabled = false, deleteTitle = 'Hapus' }: {
+function RowActions({ onView, onEdit, onDelete, deleteDisabled = false, deleteTitle = 'Hapus', editDisabled = false, editTitle = 'Edit' }: {
   onView: () => void; onEdit: () => void; onDelete: () => void;
-  deleteDisabled?: boolean; deleteTitle?: string
+  deleteDisabled?: boolean; deleteTitle?: string; editDisabled?: boolean; editTitle?: string
 }) {
-  return <div className="row-actions"><button title="Lihat detail" aria-label="Lihat detail" onClick={onView}><FileText size={15} /></button><button title="Edit" aria-label="Edit" onClick={onEdit}><Settings2 size={15} /></button><button title={deleteTitle} aria-label="Hapus" onClick={onDelete} disabled={deleteDisabled}><Trash2 size={15} /></button></div>
+  return <div className="row-actions"><button title="Lihat detail" aria-label="Lihat detail" onClick={onView}><FileText size={15} /></button><button title={editTitle} aria-label="Edit" onClick={onEdit} disabled={editDisabled}><Settings2 size={15} /></button><button title={deleteTitle} aria-label="Hapus" onClick={onDelete} disabled={deleteDisabled}><Trash2 size={15} /></button></div>
 }
 
 export function TransactionsPage({
-  transactions, dateFrom, dateTo, onDateFrom, onDateTo, onAdd, onEdit, onDelete, onDetail,
+  transactions, dateFrom, dateTo, canEditTransaction, onDateFrom, onDateTo, onAdd, onEdit, onDelete, onDetail,
 }: {
   transactions: Transaction[]; dateFrom: string; dateTo: string; onDateFrom: (value: string) => void;
+  canEditTransaction: (transaction: Transaction) => boolean;
   onDateTo: (value: string) => void; onAdd: () => void; onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void; onDetail: (transaction: Transaction) => void
 }) {
@@ -104,7 +105,13 @@ export function TransactionsPage({
               <td><span className="quantity-chip">{transaction.transaction_items.reduce((sum, item) => sum + item.quantity, 0)} unit</span></td>
               <td className="table-money">{money(Number(transaction.total))}</td>
               <td><span className="status-badge status-good"><i /> Selesai</span></td>
-              <td><RowActions onView={() => onDetail(transaction)} onEdit={() => onEdit(transaction)} onDelete={() => onDelete(transaction)} /></td>
+              <td><RowActions
+                onView={() => onDetail(transaction)}
+                onEdit={() => onEdit(transaction)}
+                onDelete={() => onDelete(transaction)}
+                editDisabled={!canEditTransaction(transaction)}
+                editTitle={canEditTransaction(transaction) ? 'Edit transaksi' : 'Staff hanya dapat mengubah transaksi dalam 24 jam'}
+              /></td>
             </tr>
           ))}</tbody>
         </table></div> : <EmptyState icon={<ClipboardList size={22} />} title="Belum ada transaksi" description="Transaksi baru akan tercatat di sini." action={<button className="button button-primary button-small" onClick={onAdd}><Plus size={15} /> Buat transaksi</button>} />}

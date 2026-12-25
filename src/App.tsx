@@ -220,12 +220,12 @@ function App() {
   const exportRows = reportType === 'inventory'
     ? filteredInventoryReport.map((row) => ({
         'Kode Barang': row.code, 'Nama Barang': row.name, Kategori: row.category_name,
-        'Harga Satuan': Number(row.price), Stok: row.stock, Deskripsi: row.description || '',
+        'Harga Pokok': Number(row.price), Stok: row.stock, Deskripsi: row.description || '',
       }))
     : filteredSalesReport.map((row) => ({
         'Kode Transaksi': row.transaction_code, Tanggal: row.transaction_date,
         Barang: row.product_name, Jumlah: row.quantity,
-        'Harga Satuan': Number(row.unit_price), Subtotal: Number(row.subtotal),
+        'Harga Jual': Number(row.unit_price), Subtotal: Number(row.subtotal),
       }))
 
   const exportExcel = () => {

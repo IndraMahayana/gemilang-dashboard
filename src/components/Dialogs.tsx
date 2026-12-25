@@ -111,7 +111,7 @@ export function ProductForm({ product, categories, onClose, onSave }: {
         <label className="field-label">Kode barang<input name="code" type="text" inputMode="numeric" defaultValue={product?.code} placeholder="Contoh: 001" required maxLength={40} /></label>
         <label className="field-label">Nama barang<input name="name" defaultValue={product?.name} placeholder="Masukkan nama barang" required maxLength={160} /></label>
         <label className="field-label">Kategori<select name="category_id" defaultValue={product?.category_id || ''} required><option value="" disabled>Pilih kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-        <label className="field-label">Harga (Rp)<input name="price" type="number" min="0" step="100" defaultValue={product?.price ?? ''} placeholder="0" required /></label>
+        <label className="field-label">Harga pokok (Rp)<input name="price" type="number" min="0" step="100" defaultValue={product?.price ?? ''} placeholder="0" required /></label>
         <label className="field-label">Stok awal<input name="stock" type="number" min="0" step="1" defaultValue={product?.stock ?? 0} required /></label>
         <label className="field-label">URL foto <span className="optional-label">Opsional</span><input type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="https://drive.google.com/file/d/..." /></label>
         {imageUrl.trim() && <div className="image-preview-field form-full"><span>Preview foto</span><ProductImage className="product-image-preview" src={imageUrl} alt="Preview foto barang" /><small>Pastikan akses Google Drive diatur ke “Siapa saja yang memiliki link”.</small></div>}
@@ -163,12 +163,12 @@ export function TransactionForm({ transaction, products, onClose, onSave }: {
   onSave: (code: string, transactionDate: string, notes: string, items: TransactionDraftItem[], id?: string) => Promise<void>
 }) {
   const initialItems = transaction?.transaction_items.map((item) => ({
-    product_id: item.product_id || '', quantity: item.quantity,
-  })) || [{ product_id: '', quantity: 1 }]
+    product_id: item.product_id || '', quantity: item.quantity, unit_price: Number(item.unit_price),
+  })) || [{ product_id: '', quantity: 1, unit_price: null }]
   const [items, setItems] = useState<TransactionDraftItem[]>(initialItems)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const estimatedTotal = items.reduce((total, item) => total + (products.find((product) => product.id === item.product_id)?.price || 0) * item.quantity, 0)
+  const estimatedTotal = items.reduce((total, item) => total + (item.unit_price || 0) * item.quantity, 0)
   const setItem = (index: number, patch: Partial<TransactionDraftItem>) => setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item))
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -177,8 +177,16 @@ export function TransactionForm({ transaction, products, onClose, onSave }: {
     const code = String(form.get('code')).trim()
     const date = String(form.get('transaction_date'))
     const notes = String(form.get('notes')).trim()
-    if (items.some((item) => !item.product_id || item.quantity < 1)) {
+    if (items.some((item) => !item.product_id || !Number.isInteger(item.quantity) || item.quantity < 1)) {
       setError('Pilih barang dan masukkan jumlah minimal satu untuk setiap baris.')
+      setSaving(false)
+      return
+    }
+    if (items.some((item) => {
+      const product = products.find((value) => value.id === item.product_id)
+      return item.unit_price === null || !Number.isFinite(item.unit_price) || item.unit_price < (product?.price ?? 0)
+    })) {
+      setError('Harga jual wajib diisi dan tidak boleh lebih rendah dari harga pokok barang.')
       setSaving(false)
       return
     }
@@ -191,14 +199,15 @@ export function TransactionForm({ transaction, products, onClose, onSave }: {
         <label className="field-label">Kode transaksi<input name="code" defaultValue={transaction?.code || `TRX-${localDateKey().replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`} required maxLength={40} /></label>
         <label className="field-label">Tanggal transaksi<input name="transaction_date" type="date" defaultValue={transaction?.transaction_date.slice(0, 10) || localDateKey()} required /></label>
       </div>
-      <div className="transaction-lines-head"><strong>Barang transaksi</strong><button type="button" className="text-button" onClick={() => setItems((current) => [...current, { product_id: '', quantity: 1 }])}><Plus size={14} /> Tambah barang</button></div>
+      <div className="transaction-lines-head"><strong>Barang transaksi</strong><button type="button" className="text-button" onClick={() => setItems((current) => [...current, { product_id: '', quantity: 1, unit_price: null }])}><Plus size={14} /> Tambah barang</button></div>
       <div className="transaction-lines">
         {items.map((item, index) => {
           const product = products.find((value) => value.id === item.product_id)
           return <div className="transaction-line" key={index}>
             <label className="field-label">Nama barang<select value={item.product_id} onChange={(event) => setItem(index, { product_id: event.target.value })} required><option value="">Pilih barang...</option>{products.filter((value) => value.stock > 0 || value.id === item.product_id).map((value) => <option value={value.id} key={value.id}>{value.name} — stok {value.stock}</option>)}</select></label>
             <label className="field-label">Jumlah<input type="number" min="1" max={product?.stock ?? undefined} value={item.quantity} onChange={(event) => setItem(index, { quantity: Number(event.target.value) })} required /></label>
-            <div className="line-price"><span>Subtotal</span><strong>{money((product?.price || 0) * item.quantity)}</strong></div>
+            <label className="field-label">Harga jual (Rp) <span className="optional-label">Minimal {money(product?.price ?? 0)}</span><input type="number" min={product?.price ?? 0} step="any" value={item.unit_price ?? ''} onChange={(event) => setItem(index, { unit_price: event.target.value === '' ? null : Number(event.target.value) })} required /></label>
+            <div className="line-price"><span>Subtotal</span><strong>{money((item.unit_price || 0) * item.quantity)}</strong></div>
             <button type="button" className="icon-button danger-icon line-remove" aria-label="Hapus baris barang" disabled={items.length === 1} onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={16} /></button>
           </div>
         })}
@@ -223,7 +232,7 @@ export function DetailDialog({ type, product, transaction, canEdit = true, onClo
   if (type === 'product' && product) return <Modal title="Detail barang" subtitle="Informasi lengkap barang inventaris." onClose={onClose}>
     <div className="detail-content">
       <div className="detail-product-hero"><ProductImage className="detail-product-hero-image" src={product.image_url} alt={product.name} /><div><span className="code-chip">{product.code}</span><h3>{product.name}</h3><span>{product.categories?.name || 'Tanpa kategori'}</span></div></div>
-      <div className="detail-grid"><DetailField label="Harga satuan" value={money(product.price)} /><DetailField label="Stok tersedia" value={`${product.stock} unit`} /><DetailField label="Nilai persediaan" value={money(product.price * product.stock)} /><DetailField label="Status stok" value={product.stock === 0 ? 'Habis' : product.stock <= 10 ? 'Menipis' : 'Tersedia'} /></div>
+      <div className="detail-grid"><DetailField label="Harga pokok" value={money(product.price)} /><DetailField label="Stok tersedia" value={`${product.stock} unit`} /><DetailField label="Nilai persediaan" value={money(product.price * product.stock)} /><DetailField label="Status stok" value={product.stock === 0 ? 'Habis' : product.stock <= 10 ? 'Menipis' : 'Tersedia'} /></div>
       <div className="detail-description"><span>Deskripsi</span><p>{product.description || 'Tidak ada deskripsi.'}</p></div>
       <div className="modal-actions"><button className="button button-outline" onClick={onClose}>Tutup</button><button className="button button-primary" onClick={onEdit}><Settings2 size={15} /> Edit barang</button></div>
     </div>
@@ -231,7 +240,7 @@ export function DetailDialog({ type, product, transaction, canEdit = true, onClo
   if (type === 'transaction' && transaction) return <Modal title="Detail transaksi" subtitle="Rincian barang dan nilai transaksi." onClose={onClose}>
     <div className="detail-content">
       <div className="detail-transaction-header"><div className="transaction-icon"><ShoppingBag size={18} /></div><div><strong>{transaction.code}</strong><span>{shortDate(transaction.transaction_date)}</span></div><span className={`status-badge ${transaction.status === 'cancelled' ? 'status-out' : 'status-good'}`}><i /> {transaction.status === 'cancelled' ? 'Dibatalkan' : 'Selesai'}</span></div>
-      <div className="detail-items">{transaction.transaction_items.map((item) => <div className="detail-item-row" key={item.id}><div><strong>{item.product_name}</strong><span>{item.quantity} × {money(Number(item.unit_price))}</span></div><strong>{money(Number(item.subtotal))}</strong></div>)}</div>
+      <div className="detail-items">{transaction.transaction_items.map((item) => <div className="detail-item-row" key={item.id}><div><strong>{item.product_name}</strong><span>{item.quantity} × harga jual {money(Number(item.unit_price))}</span></div><strong>{money(Number(item.subtotal))}</strong></div>)}</div>
       <div className="detail-total-row"><span>Total transaksi</span><strong>{money(Number(transaction.total))}</strong></div>
       {transaction.notes && <div className="detail-description"><span>Catatan</span><p>{transaction.notes}</p></div>}
       <div className="modal-actions"><button className="button button-outline" onClick={onClose}>Tutup</button><button className="button button-primary" onClick={onEdit} disabled={!canEdit} title={canEdit ? 'Edit transaksi' : 'Staff hanya dapat mengubah transaksi dalam 24 jam'}><Settings2 size={15} /> Edit transaksi</button></div>

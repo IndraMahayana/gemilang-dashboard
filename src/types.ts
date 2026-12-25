@@ -72,6 +72,7 @@ export interface Transaction {
 export interface TransactionDraftItem {
   product_id: string
   quantity: number
+  unit_price: number | null
 }
 
 export type Page = 'dashboard' | 'products' | 'transactions' | 'categories' | 'reports'

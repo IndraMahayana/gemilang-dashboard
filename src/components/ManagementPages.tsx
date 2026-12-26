@@ -192,11 +192,15 @@ export function ReportsPage({
       quantity: values.quantity,
     })).sort((a, b) => a.date.localeCompare(b.date))
   }, [sales])
-  const inventoryChartData = useMemo(() => inventory
-    .slice()
-    .sort((a, b) => b.stock - a.stock)
-    .slice(0, 8), [inventory])
-  const hasInventoryStock = inventoryChartData.some((row) => row.stock > 0)
+  const bestSellingChartData = useMemo(() => {
+    const quantitiesByProduct = new Map<string, number>()
+    sales.forEach((row) => {
+      quantitiesByProduct.set(row.product_name, (quantitiesByProduct.get(row.product_name) || 0) + row.quantity)
+    })
+    return Array.from(quantitiesByProduct, ([name, quantity]) => ({ name, quantity }))
+      .sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name))
+      .slice(0, 8)
+  }, [sales])
   return (
     <div className="reports-page">
       <div className="print-heading"><strong>GEMILANG</strong><span>{type === 'sales' ? 'Laporan Penjualan' : 'Laporan Barang'}</span></div>
@@ -220,23 +224,22 @@ export function ReportsPage({
       )}
       <div className="panel report-panel">
         <div className="report-filter-bar">
-          {type === 'sales' ? <>
-            <label className="date-filter"><CalendarDays size={15} /><input aria-label="Tanggal mulai laporan" type="date" value={dateFrom} onChange={(event) => onDateFrom(event.target.value)} /></label>
-            <span className="date-separator">sampai</span>
-            <label className="date-filter"><CalendarDays size={15} /><input aria-label="Tanggal akhir laporan" type="date" value={dateTo} onChange={(event) => onDateTo(event.target.value)} /></label>
-          </> : <>
+          <label className="date-filter"><CalendarDays size={15} /><input aria-label="Tanggal mulai laporan" type="date" value={dateFrom} onChange={(event) => onDateFrom(event.target.value)} /></label>
+          <span className="date-separator">sampai</span>
+          <label className="date-filter"><CalendarDays size={15} /><input aria-label="Tanggal akhir laporan" type="date" value={dateTo} onChange={(event) => onDateTo(event.target.value)} /></label>
+          {type === 'inventory' && <>
             <div className="filter-select"><Settings2 size={15} /><select value={categoryFilter} onChange={(event) => onCategoryFilter(event.target.value)} aria-label="Filter kategori laporan"><option value="all">Semua kategori</option>{categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}</select><ChevronDown size={14} /></div>
             <div className="filter-select"><Boxes size={15} /><select value={inventoryFilter} onChange={(event) => onInventoryFilter(event.target.value)} aria-label="Filter stok laporan"><option value="all">Semua stok</option><option value="available">Tersedia (&gt; 10)</option><option value="low">Stok menipis (≤ 10)</option><option value="out">Stok habis</option></select><ChevronDown size={14} /></div>
           </>}
           <div className="report-data-count">{loading ? 'Memuat data...' : `${rows.length} baris data`}</div>
         </div>
-        <section className="report-chart-section" aria-label={type === 'sales' ? 'Grafik penjualan' : 'Grafik stok barang'}>
+        <section className="report-chart-section" aria-label={type === 'sales' ? 'Grafik penjualan' : 'Grafik barang terlaris'}>
           <div className="report-chart-heading">
             <div>
-              <h2>{type === 'sales' ? 'Tren penjualan harian' : 'Barang dengan stok terbanyak'}</h2>
-              <p>{type === 'sales' ? 'Total omzet per hari berdasarkan filter tanggal.' : 'Hingga 8 barang teratas berdasarkan stok saat ini.'}</p>
+              <h2>{type === 'sales' ? 'Tren penjualan harian' : 'Barang paling laris'}</h2>
+              <p>{type === 'sales' ? 'Total omzet per hari berdasarkan filter tanggal.' : 'Jumlah unit terjual pada rentang tanggal terpilih.'}</p>
             </div>
-            <span>{type === 'sales' ? `${salesChartData.length} hari` : `${inventoryChartData.length} barang`}</span>
+            <span>{type === 'sales' ? `${salesChartData.length} hari` : `${bestSellingChartData.length} barang`}</span>
           </div>
           <div className="report-chart">
             {loading ? <div className="report-chart-empty"><span className="loading-spinner" />Memuat grafik...</div>
@@ -252,17 +255,17 @@ export function ReportsPage({
                   </AreaChart>
                 </ResponsiveContainer>
               ) : <div className="report-chart-empty"><FileBarChart2 size={22} /><strong>Belum ada data penjualan</strong><span>Ubah rentang tanggal atau catat transaksi terlebih dahulu.</span></div>
-              : hasInventoryStock ? (
+              : bestSellingChartData.length ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={inventoryChartData} layout="vertical" margin={{ top: 4, right: 18, left: 4, bottom: 4 }}>
+                  <BarChart data={bestSellingChartData} layout="vertical" margin={{ top: 4, right: 18, left: 4, bottom: 4 }}>
                     <CartesianGrid stroke="#eef0f6" strokeDasharray="4 5" horizontal={false} />
                     <XAxis type="number" allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#9da2b8', fontSize: 10 }} />
                     <YAxis type="category" dataKey="name" width={125} axisLine={false} tickLine={false} tick={{ fill: '#70748a', fontSize: 10 }} tickFormatter={(value: string) => value.length > 20 ? `${value.slice(0, 18)}…` : value} />
-                    <Tooltip formatter={(value) => [`${Number(value).toLocaleString('id-ID')} unit`, 'Stok']} contentStyle={{ border: '1px solid #eef0f6', borderRadius: 10, boxShadow: '0 8px 24px #17213d14', fontSize: 11 }} />
-                    <Bar dataKey="stock" fill="#5c59bf" radius={[0, 5, 5, 0]} maxBarSize={25} />
+                    <Tooltip formatter={(value) => [`${Number(value).toLocaleString('id-ID')} unit`, 'Terjual']} contentStyle={{ border: '1px solid #eef0f6', borderRadius: 10, boxShadow: '0 8px 24px #17213d14', fontSize: 11 }} />
+                    <Bar dataKey="quantity" fill="#5c59bf" radius={[0, 5, 5, 0]} maxBarSize={25} />
                   </BarChart>
                 </ResponsiveContainer>
-              ) : <div className="report-chart-empty"><Boxes size={22} /><strong>{inventory.length ? 'Stok barang sedang habis' : 'Belum ada data barang'}</strong><span>{inventory.length ? 'Barang yang cocok dengan filter saat ini tidak memiliki stok.' : 'Ubah filter atau tambahkan barang terlebih dahulu.'}</span></div>}
+              ) : <div className="report-chart-empty"><Boxes size={22} /><strong>Belum ada penjualan pada periode ini</strong><span>Ubah rentang tanggal atau catat transaksi terlebih dahulu.</span></div>}
           </div>
         </section>
         {loading ? <div className="report-loading"><span className="loading-spinner" /> Memuat laporan dari database...</div> : type === 'sales' ? (

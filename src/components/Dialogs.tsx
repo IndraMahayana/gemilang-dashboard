@@ -44,7 +44,7 @@ export function DeleteConfirmDialog({ itemName, itemType, onClose, onConfirm }: 
     {error && <FormError message={error} />}
     <div className="modal-actions">
       <button type="button" className="button button-outline" onClick={onClose} disabled={deleting}>Batal</button>
-      <button type="button" className="button button-danger" onClick={() => void confirm()} disabled={deleting}>{deleting ? (isTransaction ? 'Membatalkan...' : 'Menghapus...') : action}</button>
+      <button type="button" className="button button-danger" onClick={() => void confirm()} disabled={deleting}>{deleting ? (isTransaction ? 'Membatalkan...' : 'Menghapus...') : isTransaction ? 'Ya' : action}</button>
     </div>
   </Modal>
 }
@@ -224,9 +224,8 @@ function FormError({ message }: { message: string }) {
   return <div className="form-error"><AlertTriangle size={16} />{message}</div>
 }
 
-export function DetailDialog({ type, product, transaction, canEdit = true, onClose, onEdit }: {
+export function DetailDialog({ type, product, transaction, onClose, onEdit }: {
   type: 'product' | 'transaction'; product?: Product; transaction?: Transaction;
-  canEdit?: boolean;
   onClose: () => void; onEdit: () => void
 }) {
   if (type === 'product' && product) return <Modal title="Detail barang" subtitle="Informasi lengkap barang inventaris." onClose={onClose}>
@@ -243,7 +242,7 @@ export function DetailDialog({ type, product, transaction, canEdit = true, onClo
       <div className="detail-items">{transaction.transaction_items.map((item) => <div className="detail-item-row" key={item.id}><div><strong>{item.product_name}</strong><span>Harga pokok {item.unit_cost === null ? 'tidak tersedia' : money(Number(item.unit_cost))} · harga jual {money(Number(item.unit_price))} × {item.quantity}</span></div><strong>{money(Number(item.subtotal))}</strong></div>)}</div>
       <div className="detail-total-row"><span>Total transaksi</span><strong>{money(Number(transaction.total))}</strong></div>
       {transaction.notes && <div className="detail-description"><span>Catatan</span><p>{transaction.notes}</p></div>}
-      <div className="modal-actions"><button className="button button-outline" onClick={onClose}>Tutup</button><button className="button button-primary" onClick={onEdit} disabled={!canEdit} title={canEdit ? 'Edit transaksi' : 'Staff hanya dapat mengubah transaksi dalam 24 jam'}><Settings2 size={15} /> Edit transaksi</button></div>
+      <div className="modal-actions"><button className="button button-outline" onClick={onClose}>Tutup</button></div>
     </div>
   </Modal>
   return null

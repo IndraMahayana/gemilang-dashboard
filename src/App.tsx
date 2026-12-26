@@ -409,15 +409,11 @@ function App() {
             type={detail.type}
             product={products.find((item) => item.id === detail.id)}
             transaction={transactions.find((item) => item.id === detail.id)}
-            canEdit={detail.type === 'product' || Boolean(transactions.find((item) => item.id === detail.id && canEditTransaction(item)))}
             onClose={() => setDetail(null)}
             onEdit={() => {
               if (detail.type === 'product') {
                 const product = products.find((item) => item.id === detail.id)
                 if (product) setProductDialog(product)
-              } else {
-                const transaction = transactions.find((item) => item.id === detail.id)
-                if (transaction) setTransactionDialog(transaction)
               }
               setDetail(null)
             }}

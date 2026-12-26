@@ -410,13 +410,6 @@ function App() {
             product={products.find((item) => item.id === detail.id)}
             transaction={transactions.find((item) => item.id === detail.id)}
             onClose={() => setDetail(null)}
-            onEdit={() => {
-              if (detail.type === 'product') {
-                const product = products.find((item) => item.id === detail.id)
-                if (product) setProductDialog(product)
-              }
-              setDetail(null)
-            }}
           />
         )}
         {pendingDelete && (

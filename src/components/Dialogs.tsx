@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertTriangle, Plus, Settings2, ShoppingBag, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import type { Category, Product, Transaction, TransactionDraftItem } from '../types'
 import { localDateKey } from '../lib/date'
 import ProductImage from './ProductImage'
@@ -44,7 +44,7 @@ export function DeleteConfirmDialog({ itemName, itemType, onClose, onConfirm }: 
     {error && <FormError message={error} />}
     <div className="modal-actions">
       <button type="button" className="button button-outline" onClick={onClose} disabled={deleting}>Batal</button>
-      <button type="button" className="button button-danger" onClick={() => void confirm()} disabled={deleting}>{deleting ? (isTransaction ? 'Membatalkan...' : 'Menghapus...') : isTransaction ? 'Ya' : action}</button>
+      <button type="button" className="button button-danger" onClick={() => void confirm()} disabled={deleting}>{deleting ? (isTransaction ? 'Membatalkan...' : 'Menghapus...') : 'Ya'}</button>
     </div>
   </Modal>
 }
@@ -165,10 +165,24 @@ export function TransactionForm({ transaction, products, onClose, onSave }: {
   const initialItems = transaction?.transaction_items.map((item) => ({
     product_id: item.product_id || '', quantity: item.quantity, unit_price: Number(item.unit_price),
   })) || [{ product_id: '', quantity: 1, unit_price: null }]
+  const originalQuantities = new Map<string, number>()
+  transaction?.transaction_items.forEach((item) => {
+    if (item.product_id) {
+      originalQuantities.set(item.product_id, (originalQuantities.get(item.product_id) || 0) + item.quantity)
+    }
+  })
   const [items, setItems] = useState<TransactionDraftItem[]>(initialItems)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const estimatedTotal = items.reduce((total, item) => total + (item.unit_price || 0) * item.quantity, 0)
+  const totalAvailableStock = (productId: string) => (
+    (products.find((product) => product.id === productId)?.stock || 0) + (originalQuantities.get(productId) || 0)
+  )
+  const availableStockForLine = (productId: string, lineIndex: number) => Math.max(0,
+    totalAvailableStock(productId) - items.reduce((total, item, index) => (
+      index !== lineIndex && item.product_id === productId ? total + item.quantity : total
+    ), 0),
+  )
   const setItem = (index: number, patch: Partial<TransactionDraftItem>) => setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item))
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -181,6 +195,19 @@ export function TransactionForm({ transaction, products, onClose, onSave }: {
       setError('Pilih barang dan masukkan jumlah minimal satu untuk setiap baris.')
       setSaving(false)
       return
+    }
+    const requestedQuantities = new Map<string, number>()
+    items.forEach((item) => {
+      requestedQuantities.set(item.product_id, (requestedQuantities.get(item.product_id) || 0) + item.quantity)
+    })
+    for (const [productId, quantity] of requestedQuantities) {
+      const available = totalAvailableStock(productId)
+      if (quantity > available) {
+        const productName = products.find((product) => product.id === productId)?.name || 'Barang'
+        setError(`Stok ${productName} tidak mencukupi. Tersedia ${available} unit.`)
+        setSaving(false)
+        return
+      }
     }
     if (items.some((item) => {
       const product = products.find((value) => value.id === item.product_id)
@@ -204,8 +231,8 @@ export function TransactionForm({ transaction, products, onClose, onSave }: {
         {items.map((item, index) => {
           const product = products.find((value) => value.id === item.product_id)
           return <div className="transaction-line" key={index}>
-            <label className="field-label">Nama barang<select value={item.product_id} onChange={(event) => setItem(index, { product_id: event.target.value })} required><option value="">Pilih barang...</option>{products.filter((value) => value.stock > 0 || value.id === item.product_id).map((value) => <option value={value.id} key={value.id}>{value.name} — stok {value.stock}</option>)}</select></label>
-            <label className="field-label">Jumlah<input type="number" min="1" max={product?.stock ?? undefined} value={item.quantity} onChange={(event) => setItem(index, { quantity: Number(event.target.value) })} required /></label>
+            <label className="field-label">Nama barang<select value={item.product_id} onChange={(event) => setItem(index, { product_id: event.target.value })} required><option value="">Pilih barang...</option>{products.filter((value) => availableStockForLine(value.id, index) > 0 || value.id === item.product_id).map((value) => <option value={value.id} key={value.id}>{value.name} — stok {totalAvailableStock(value.id)}</option>)}</select></label>
+            <label className="field-label">Jumlah<input type="number" min="1" max={product ? availableStockForLine(product.id, index) : undefined} value={item.quantity} onChange={(event) => setItem(index, { quantity: Number(event.target.value) })} required /></label>
             <label className="field-label">Harga jual (Rp) <span className="optional-label">Minimal {money(product?.price ?? 0)}</span><input type="number" min={product?.price ?? 0} step="any" value={item.unit_price ?? ''} onChange={(event) => setItem(index, { unit_price: event.target.value === '' ? null : Number(event.target.value) })} required /></label>
             <div className="line-price"><span>Subtotal</span><strong>{money((item.unit_price || 0) * item.quantity)}</strong></div>
             <button type="button" className="icon-button danger-icon line-remove" aria-label="Hapus baris barang" disabled={items.length === 1} onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={16} /></button>
@@ -224,16 +251,16 @@ function FormError({ message }: { message: string }) {
   return <div className="form-error"><AlertTriangle size={16} />{message}</div>
 }
 
-export function DetailDialog({ type, product, transaction, onClose, onEdit }: {
+export function DetailDialog({ type, product, transaction, onClose }: {
   type: 'product' | 'transaction'; product?: Product; transaction?: Transaction;
-  onClose: () => void; onEdit: () => void
+  onClose: () => void
 }) {
   if (type === 'product' && product) return <Modal title="Detail barang" subtitle="Informasi lengkap barang inventaris." onClose={onClose}>
     <div className="detail-content">
       <div className="detail-product-hero"><ProductImage className="detail-product-hero-image" src={product.image_url} alt={product.name} /><div><span className="code-chip">{product.code}</span><h3>{product.name}</h3><span>{product.categories?.name || 'Tanpa kategori'}</span></div></div>
       <div className="detail-grid"><DetailField label="Harga pokok" value={money(product.price)} /><DetailField label="Stok tersedia" value={`${product.stock} unit`} /><DetailField label="Nilai persediaan" value={money(product.price * product.stock)} /><DetailField label="Status stok" value={product.stock === 0 ? 'Habis' : product.stock <= 10 ? 'Menipis' : 'Tersedia'} /></div>
       <div className="detail-description"><span>Deskripsi</span><p>{product.description || 'Tidak ada deskripsi.'}</p></div>
-      <div className="modal-actions"><button className="button button-outline" onClick={onClose}>Tutup</button><button className="button button-primary" onClick={onEdit}><Settings2 size={15} /> Edit barang</button></div>
+      <div className="modal-actions"><button className="button button-outline" onClick={onClose}>Tutup</button></div>
     </div>
   </Modal>
   if (type === 'transaction' && transaction) return <Modal title="Detail transaksi" subtitle="Rincian barang dan nilai transaksi." onClose={onClose}>

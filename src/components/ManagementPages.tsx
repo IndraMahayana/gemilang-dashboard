@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { AlertTriangle, Ban, Boxes, CalendarDays, ChevronDown, CircleDollarSign, ClipboardList, FileBarChart2, FileText, Package, Plus, Settings2, ShoppingBag, Tag, Trash2, TrendingUp } from 'lucide-react'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Category, InventoryReportRow, Product, SalesReportRow, Transaction } from '../types'
 import ProductImage from './ProductImage'
 
@@ -176,6 +177,26 @@ export function ReportsPage({
 }) {
   const rows = type === 'inventory' ? inventory : sales
   const transactionCount = new Set(sales.map((row) => row.transaction_id)).size
+  const salesChartData = useMemo(() => {
+    const salesByDate = new Map<string, { revenue: number; quantity: number }>()
+    sales.forEach((row) => {
+      const date = row.transaction_date.slice(0, 10)
+      const dailySales = salesByDate.get(date) || { revenue: 0, quantity: 0 }
+      dailySales.revenue += Number(row.subtotal)
+      dailySales.quantity += row.quantity
+      salesByDate.set(date, dailySales)
+    })
+    return Array.from(salesByDate, ([date, values]) => ({
+      date,
+      revenue: values.revenue,
+      quantity: values.quantity,
+    })).sort((a, b) => a.date.localeCompare(b.date))
+  }, [sales])
+  const inventoryChartData = useMemo(() => inventory
+    .slice()
+    .sort((a, b) => b.stock - a.stock)
+    .slice(0, 8), [inventory])
+  const hasInventoryStock = inventoryChartData.some((row) => row.stock > 0)
   return (
     <div className="reports-page">
       <div className="print-heading"><strong>GEMILANG</strong><span>{type === 'sales' ? 'Laporan Penjualan' : 'Laporan Barang'}</span></div>
@@ -209,6 +230,41 @@ export function ReportsPage({
           </>}
           <div className="report-data-count">{loading ? 'Memuat data...' : `${rows.length} baris data`}</div>
         </div>
+        <section className="report-chart-section" aria-label={type === 'sales' ? 'Grafik penjualan' : 'Grafik stok barang'}>
+          <div className="report-chart-heading">
+            <div>
+              <h2>{type === 'sales' ? 'Tren penjualan harian' : 'Barang dengan stok terbanyak'}</h2>
+              <p>{type === 'sales' ? 'Total omzet per hari berdasarkan filter tanggal.' : 'Hingga 8 barang teratas berdasarkan stok saat ini.'}</p>
+            </div>
+            <span>{type === 'sales' ? `${salesChartData.length} hari` : `${inventoryChartData.length} barang`}</span>
+          </div>
+          <div className="report-chart">
+            {loading ? <div className="report-chart-empty"><span className="loading-spinner" />Memuat grafik...</div>
+              : type === 'sales' ? salesChartData.length ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={salesChartData} margin={{ top: 10, right: 14, left: 8, bottom: 0 }}>
+                    <defs><linearGradient id="reportSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4B49AC" stopOpacity={0.2} /><stop offset="96%" stopColor="#4B49AC" stopOpacity={0} /></linearGradient></defs>
+                    <CartesianGrid stroke="#eef0f6" strokeDasharray="4 5" vertical={false} />
+                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: '#9da2b8', fontSize: 10 }} tickFormatter={(value: string) => new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' }).format(new Date(`${value}T00:00:00`))} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9da2b8', fontSize: 10 }} tickFormatter={(value: number) => value >= 1000000 ? `Rp ${(value / 1000000).toFixed(1)}jt` : value >= 1000 ? `Rp ${Math.round(value / 1000)}rb` : `Rp ${value}`} width={72} />
+                    <Tooltip labelFormatter={(value) => shortDate(String(value))} formatter={(value) => [money(Number(value)), 'Omzet']} contentStyle={{ border: '1px solid #eef0f6', borderRadius: 10, boxShadow: '0 8px 24px #17213d14', fontSize: 11 }} />
+                    <Area type="monotone" dataKey="revenue" stroke="#4B49AC" strokeWidth={2.5} fill="url(#reportSalesFill)" activeDot={{ r: 5, fill: '#4B49AC', stroke: '#fff', strokeWidth: 3 }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : <div className="report-chart-empty"><FileBarChart2 size={22} /><strong>Belum ada data penjualan</strong><span>Ubah rentang tanggal atau catat transaksi terlebih dahulu.</span></div>
+              : hasInventoryStock ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={inventoryChartData} layout="vertical" margin={{ top: 4, right: 18, left: 4, bottom: 4 }}>
+                    <CartesianGrid stroke="#eef0f6" strokeDasharray="4 5" horizontal={false} />
+                    <XAxis type="number" allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#9da2b8', fontSize: 10 }} />
+                    <YAxis type="category" dataKey="name" width={125} axisLine={false} tickLine={false} tick={{ fill: '#70748a', fontSize: 10 }} tickFormatter={(value: string) => value.length > 20 ? `${value.slice(0, 18)}…` : value} />
+                    <Tooltip formatter={(value) => [`${Number(value).toLocaleString('id-ID')} unit`, 'Stok']} contentStyle={{ border: '1px solid #eef0f6', borderRadius: 10, boxShadow: '0 8px 24px #17213d14', fontSize: 11 }} />
+                    <Bar dataKey="stock" fill="#5c59bf" radius={[0, 5, 5, 0]} maxBarSize={25} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : <div className="report-chart-empty"><Boxes size={22} /><strong>{inventory.length ? 'Stok barang sedang habis' : 'Belum ada data barang'}</strong><span>{inventory.length ? 'Barang yang cocok dengan filter saat ini tidak memiliki stok.' : 'Ubah filter atau tambahkan barang terlebih dahulu.'}</span></div>}
+          </div>
+        </section>
         {loading ? <div className="report-loading"><span className="loading-spinner" /> Memuat laporan dari database...</div> : type === 'sales' ? (
           sales.length ? <div className="table-scroll"><table className="data-table report-table"><thead><tr><th>Kode transaksi</th><th>Tanggal</th><th>Nama barang</th><th>Jumlah</th><th>Harga jual</th><th>Subtotal</th></tr></thead><tbody>{sales.map((row, index) => <tr key={`${row.transaction_id}-${row.product_name}-${index}`}><td><span className="code-chip">{row.transaction_code}</span></td><td>{shortDate(row.transaction_date)}</td><td><strong>{row.product_name}</strong></td><td>{row.quantity} unit</td><td>{money(Number(row.unit_price))}</td><td className="table-money">{money(Number(row.subtotal))}</td></tr>)}</tbody></table></div> : <EmptyState icon={<FileBarChart2 size={22} />} title="Belum ada data penjualan" description="Ubah rentang tanggal atau catat transaksi terlebih dahulu." />
         ) : inventory.length ? <div className="table-scroll"><table className="data-table report-table"><thead><tr><th>Kode</th><th>Nama barang</th><th>Kategori</th><th>Harga pokok</th><th>Stok</th><th>Nilai stok</th></tr></thead><tbody>{inventory.map((row) => <tr key={row.id}><td><span className="code-chip">{row.code}</span></td><td><strong>{row.name}</strong></td><td><span className="category-chip">{row.category_name}</span></td><td>{money(Number(row.price))}</td><td>{row.stock} unit</td><td className="table-money">{money(Number(row.price) * row.stock)}</td></tr>)}</tbody></table></div> : <EmptyState icon={<FileBarChart2 size={22} />} title="Belum ada data barang" description="Ubah filter atau tambahkan barang terlebih dahulu." />}

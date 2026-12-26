@@ -251,6 +251,15 @@ a { color: inherit; text-decoration: none; }
 .report-panel { overflow: hidden; }
 .report-filter-bar { min-height: 57px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #eff0f5; }
 .report-data-count { margin-left: auto; color: #999cad; font-size: 9px; }
+.report-chart-section { padding: 18px 20px 14px; border-bottom: 1px solid #eff0f5; }
+.report-chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.report-chart-heading h2 { margin: 0; color: #36374e; font-size: 12px; font-weight: 700; }
+.report-chart-heading p { margin: 5px 0 0; color: #999cad; font-size: 9px; }
+.report-chart-heading > span { flex: 0 0 auto; padding: 5px 8px; border-radius: 20px; background: #f2f1ff; color: #6562b9; font-size: 9px; font-weight: 650; }
+.report-chart { height: 270px; margin-top: 14px; }
+.report-chart-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: #9b9eaf; font-size: 10px; text-align: center; }
+.report-chart-empty > svg { margin-bottom: 2px; color: #7775d4; }
+.report-chart-empty strong { color: #64677d; font-size: 11px; }
 .report-table th, .report-table td { padding-left: 13px; padding-right: 13px; }
 .report-loading { min-height: 220px; display: flex; align-items: center; justify-content: center; gap: 11px; color: #9295a8; font-size: 10px; }
 .report-footer { display: flex; align-items: center; gap: 7px; margin-top: 11px; color: #9b9eaf; font-size: 9px; }
@@ -465,6 +474,9 @@ a { color: inherit; text-decoration: none; }
   .report-metrics { grid-template-columns: 1fr; gap: 8px; }
   .report-metric { padding: 10px 12px; }
   .report-metric > div strong { font-size: 14px; }
+  .report-chart-section { padding: 14px 12px 10px; }
+  .report-chart { height: 235px; margin-top: 11px; }
+  .report-chart-heading > span { padding: 4px 7px; }
   .report-tabs button { gap: 5px; padding: 0 8px; font-size: 9px; }
   .report-filter-bar { align-items: flex-start; }
   .report-data-count { width: 100%; margin-left: 0; }

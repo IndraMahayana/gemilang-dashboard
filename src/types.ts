@@ -55,6 +55,7 @@ export interface TransactionItem {
   product_name: string
   quantity: number
   unit_price: number
+  unit_cost: number | null
   subtotal: number
 }
 
